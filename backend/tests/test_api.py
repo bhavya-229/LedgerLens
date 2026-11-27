@@ -9,6 +9,12 @@ from app.main import app
 
 @pytest.fixture
 def client():
+    from app.core.database import SessionLocal, StatementModel, TransactionModel, UserRuleModel
+    with SessionLocal() as session:
+        session.query(TransactionModel).delete()
+        session.query(StatementModel).delete()
+        session.query(UserRuleModel).delete()
+        session.commit()
     return TestClient(app)
 
 

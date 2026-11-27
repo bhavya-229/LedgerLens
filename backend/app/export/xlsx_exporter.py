@@ -27,9 +27,59 @@ def export_transactions_to_xlsx(
         "border": 1,
         "valign": "vcenter",
     })
+    section_banner_fmt = workbook.add_format({
+        "bold": True,
+        "bg_color": "#1E3A8A",
+        "font_color": "#FFFFFF",
+        "border": 1,
+        "valign": "vcenter",
+        "font_size": 11,
+    })
+    tbl_header_fmt = workbook.add_format({
+        "bold": True,
+        "bg_color": "#3B82F6",
+        "font_color": "#FFFFFF",
+        "border": 1,
+        "valign": "vcenter",
+        "align": "center",
+    })
     cell_fmt = workbook.add_format({"border": 1, "valign": "vcenter"})
     date_fmt = workbook.add_format({"border": 1, "num_format": "yyyy-mm-dd", "align": "center"})
     amount_fmt = workbook.add_format({"border": 1, "num_format": "#,##0.00", "align": "right"})
+    percent_fmt = workbook.add_format({"border": 1, "num_format": "0.0%", "align": "right"})
+    int_fmt = workbook.add_format({"border": 1, "num_format": "#,##0", "align": "center"})
+
+    bold_row_fmt = workbook.add_format({
+        "bold": True,
+        "border": 1,
+        "bg_color": "#F1F5F9",
+        "valign": "vcenter",
+    })
+    bold_amount_fmt = workbook.add_format({
+        "bold": True,
+        "border": 1,
+        "bg_color": "#F1F5F9",
+        "num_format": "#,##0.00",
+        "align": "right",
+        "valign": "vcenter",
+    })
+    bold_percent_fmt = workbook.add_format({
+        "bold": True,
+        "border": 1,
+        "bg_color": "#F1F5F9",
+        "num_format": "0.0%",
+        "align": "right",
+        "valign": "vcenter",
+    })
+    bold_int_fmt = workbook.add_format({
+        "bold": True,
+        "border": 1,
+        "bg_color": "#F1F5F9",
+        "num_format": "#,##0",
+        "align": "center",
+        "valign": "vcenter",
+    })
+
     warning_fmt = workbook.add_format({
         "border": 1,
         "bg_color": "#FEF3F2",
@@ -93,10 +143,14 @@ def export_transactions_to_xlsx(
 
     # --- Sheet 2: Statement Summary ---
     ws_summary = workbook.add_worksheet("Summary")
-    ws_summary.set_column(0, 0, 25)
-    ws_summary.set_column(1, 1, 20)
+    ws_summary.set_column(0, 0, 26)  # Category / Statement Metric
+    ws_summary.set_column(1, 1, 34)  # Item Description / Value / Count
+    ws_summary.set_column(2, 2, 22)  # Subcategory / Total Debits
+    ws_summary.set_column(3, 3, 16)  # Items Count / Total Credits
+    ws_summary.set_column(4, 4, 18)  # Total Debits / Net Amount
+    ws_summary.set_column(5, 5, 18)  # Total Credits / % of Total
 
-    summary_headers = [("Statement Metric", 25), ("Value", 20)]
+    summary_headers = [("Statement Metric", 26), ("Value", 34)]
     for c_idx, (st, sw) in enumerate(summary_headers):
         ws_summary.write(0, c_idx, st, header_fmt)
 
@@ -117,8 +171,128 @@ def export_transactions_to_xlsx(
         ws_summary.write(s_idx, 0, label, cell_fmt)
         if isinstance(val, float):
             ws_summary.write_number(s_idx, 1, val, amount_fmt)
+        elif isinstance(val, int):
+            ws_summary.write_number(s_idx, 1, val, int_fmt)
         else:
             ws_summary.write(s_idx, 1, val, cell_fmt)
+
+    # Aggregate categories and items
+    category_groups = {}
+    for txn in transactions:
+        cat = txn.category or "Other / Unclassified"
+        if cat not in category_groups:
+            category_groups[cat] = {
+                "count": 0,
+                "debits": Decimal("0.00"),
+                "credits": Decimal("0.00"),
+                "items": {},
+            }
+        category_groups[cat]["count"] += 1
+        d_val = txn.debit or Decimal("0.00")
+        c_val = txn.credit or Decimal("0.00")
+        category_groups[cat]["debits"] += d_val
+        category_groups[cat]["credits"] += c_val
+
+        # Track itemized transactions under each category
+        desc = txn.description or "Unknown Payee"
+        subcat = txn.subcategory or ""
+        item_key = (desc, subcat)
+        if item_key not in category_groups[cat]["items"]:
+            category_groups[cat]["items"][item_key] = {
+                "count": 0,
+                "debits": Decimal("0.00"),
+                "credits": Decimal("0.00"),
+            }
+        category_groups[cat]["items"][item_key]["count"] += 1
+        category_groups[cat]["items"][item_key]["debits"] += d_val
+        category_groups[cat]["items"][item_key]["credits"] += c_val
+
+    # Sort categories: largest debit spend first, then credits
+    sorted_categories = sorted(
+        category_groups.items(),
+        key=lambda item: (item[1]["debits"], item[1]["credits"]),
+        reverse=True,
+    )
+
+    # --- Table 2: Category Summary & Totals ---
+    row_cursor = len(summary_rows) + 2  # e.g., row 9
+    ws_summary.merge_range(
+        row_cursor, 0, row_cursor, 5, "CATEGORY BREAKDOWN & TOTALS", section_banner_fmt
+    )
+    row_cursor += 1
+
+    cat_table_headers = [
+        "Category",
+        "Items (Transactions)",
+        "Total Debits",
+        "Total Credits",
+        "Net Amount",
+        "% of Total Spend",
+    ]
+    for c_idx, h_text in enumerate(cat_table_headers):
+        ws_summary.write(row_cursor, c_idx, h_text, tbl_header_fmt)
+    row_cursor += 1
+
+    for cat_name, data in sorted_categories:
+        ws_summary.write(row_cursor, 0, sanitize_formula_injection(cat_name), cell_fmt)
+        ws_summary.write_number(row_cursor, 1, data["count"], int_fmt)
+        ws_summary.write_number(row_cursor, 2, float(data["debits"]), amount_fmt)
+        ws_summary.write_number(row_cursor, 3, float(data["credits"]), amount_fmt)
+        ws_summary.write_number(row_cursor, 4, float(data["credits"] - data["debits"]), amount_fmt)
+        pct = float(data["debits"] / tot_deb) if tot_deb > 0 else 0.0
+        ws_summary.write_number(row_cursor, 5, pct, percent_fmt)
+        row_cursor += 1
+
+    # Total row for Category Summary
+    ws_summary.write(row_cursor, 0, "Total All Categories", bold_row_fmt)
+    ws_summary.write_number(row_cursor, 1, len(transactions), bold_int_fmt)
+    ws_summary.write_number(row_cursor, 2, float(tot_deb), bold_amount_fmt)
+    ws_summary.write_number(row_cursor, 3, float(tot_cred), bold_amount_fmt)
+    ws_summary.write_number(row_cursor, 4, float(tot_cred - tot_deb), bold_amount_fmt)
+    ws_summary.write_number(row_cursor, 5, 1.0 if tot_deb > 0 else 0.0, bold_percent_fmt)
+    row_cursor += 1
+
+    # --- Table 3: Detailed Category & Itemized Payee Breakdown ---
+    row_cursor += 1  # 1 blank row
+    ws_summary.merge_range(
+        row_cursor, 0, row_cursor, 5, "CATEGORY & ITEMIZED PAYEE BREAKDOWN", section_banner_fmt
+    )
+    row_cursor += 1
+
+    item_table_headers = [
+        "Category",
+        "Item / Payee Description",
+        "Subcategory",
+        "Item Count",
+        "Total Debits",
+        "Total Credits",
+    ]
+    for c_idx, h_text in enumerate(item_table_headers):
+        ws_summary.write(row_cursor, c_idx, h_text, tbl_header_fmt)
+    row_cursor += 1
+
+    for cat_name, cat_data in sorted_categories:
+        sorted_items = sorted(
+            cat_data["items"].items(),
+            key=lambda it: (it[1]["debits"], it[1]["credits"]),
+            reverse=True,
+        )
+        for (desc, subcat), item_data in sorted_items:
+            ws_summary.write(row_cursor, 0, sanitize_formula_injection(cat_name), cell_fmt)
+            ws_summary.write(row_cursor, 1, sanitize_formula_injection(desc), cell_fmt)
+            ws_summary.write(row_cursor, 2, sanitize_formula_injection(subcat or "-"), cell_fmt)
+            ws_summary.write_number(row_cursor, 3, item_data["count"], int_fmt)
+            ws_summary.write_number(row_cursor, 4, float(item_data["debits"]), amount_fmt)
+            ws_summary.write_number(row_cursor, 5, float(item_data["credits"]), amount_fmt)
+            row_cursor += 1
+
+    # Total row for itemized breakdown
+    ws_summary.write(row_cursor, 0, "Total All Items", bold_row_fmt)
+    ws_summary.write(row_cursor, 1, f"{len(transactions)} transactions", bold_row_fmt)
+    ws_summary.write(row_cursor, 2, "-", bold_row_fmt)
+    ws_summary.write_number(row_cursor, 3, len(transactions), bold_int_fmt)
+    ws_summary.write_number(row_cursor, 4, float(tot_deb), bold_amount_fmt)
+    ws_summary.write_number(row_cursor, 5, float(tot_cred), bold_amount_fmt)
 
     workbook.close()
     return output.getvalue()

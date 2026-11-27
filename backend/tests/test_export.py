@@ -122,3 +122,14 @@ def test_export_transactions_to_xlsx(sample_transactions_for_export):
     ws_summary = wb["Summary"]
     assert ws_summary.cell(row=2, column=1).value == "Bank Name"
     assert ws_summary.cell(row=2, column=2).value == "Commonwealth Bank"
+
+    # Verify Category Breakdown Section exists
+    summary_text_dump = [
+        str(ws_summary.cell(row=r, column=c).value)
+        for r in range(1, ws_summary.max_row + 1)
+        for c in range(1, 7)
+    ]
+    assert any("CATEGORY BREAKDOWN & TOTALS" in s for s in summary_text_dump)
+    assert any("Groceries" in s for s in summary_text_dump)
+    assert any("CATEGORY & ITEMIZED PAYEE BREAKDOWN" in s for s in summary_text_dump)
+    assert any("WOOLWORTHS SYDNEY" in s for s in summary_text_dump)
