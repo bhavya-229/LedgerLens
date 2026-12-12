@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
-import { ShieldCheck, BookOpen, Layers, HelpCircle, X, CheckCircle2, Lock, Database } from 'lucide-react';
+import { ShieldCheck, BookOpen, Layers, HelpCircle, X, CheckCircle2, Lock, Database, Activity } from 'lucide-react';
 import { HistoryModal } from './HistoryModal';
 import type { StatementRecord } from '../types';
 
 interface HeaderProps {
-  activeView: 'workspace' | 'rules' | 'help';
-  onViewChange: (view: 'workspace' | 'rules' | 'help') => void;
+  activeView: 'workspace' | 'monitor' | 'rules' | 'help';
+  onViewChange: (view: 'workspace' | 'monitor' | 'rules' | 'help') => void;
   onSelectStatement?: (record: StatementRecord) => void;
   activeStatementId?: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({
+  activeView,
   onViewChange,
   onSelectStatement,
   activeStatementId,
@@ -44,6 +45,19 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Navigation Links */}
           <div className="flex items-center space-x-2 sm:space-x-3">
+            <button
+              type="button"
+              onClick={() => onViewChange(activeView === 'monitor' ? 'workspace' : 'monitor')}
+              className={`inline-flex items-center space-x-1.5 text-xs font-bold px-3 py-1.5 rounded-lg border transition shadow-2xs ${
+                activeView === 'monitor'
+                  ? 'bg-[#2E2C8F] text-white border-[#2E2C8F]'
+                  : 'text-[#2E2C8F] bg-amber-50/90 border-amber-200 hover:bg-amber-100/80'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>{activeView === 'monitor' ? 'Statement Workspace' : 'Async Monitor & Sandbox'}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setModalOpen('history')}

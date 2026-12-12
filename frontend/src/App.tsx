@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { Header } from './components/Header';
 import { FileUpload } from './components/FileUpload';
 import { StatementOverview } from './components/StatementOverview';
+import { AsyncMonitor } from './components/AsyncMonitor';
 import type { StatementRecord } from './types';
 import { ArrowLeft } from 'lucide-react';
 
 export const App: React.FC = () => {
   const [statement, setStatement] = useState<StatementRecord | null>(null);
-  const [activeView, setActiveView] = useState<'workspace' | 'rules' | 'help'>('workspace');
+  const [activeView, setActiveView] = useState<'workspace' | 'monitor' | 'rules' | 'help'>('workspace');
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] flex flex-col font-sans text-[#1B1637]">
@@ -19,7 +20,14 @@ export const App: React.FC = () => {
       />
 
       <main className="flex-1 pb-16">
-        {!statement ? (
+        {activeView === 'monitor' ? (
+          <AsyncMonitor
+            onOpenStatement={(rec) => {
+              setStatement(rec);
+              setActiveView('workspace');
+            }}
+          />
+        ) : !statement ? (
           <div className="py-6">
             <FileUpload onUploadSuccess={(rec) => setStatement(rec)} />
           </div>

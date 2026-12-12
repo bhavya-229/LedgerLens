@@ -111,64 +111,67 @@ class SqliteStatementStore:
     def __init__(self):
         init_db()
 
-    def save(self, record: StatementRecord) -> None:
-        """Persist statement and line transactions to SQLite."""
-        with SessionLocal() as session:
-            # Delete any existing record with the same ID
-            existing = session.get(StatementModel, record.id)
-            if existing:
-                session.delete(existing)
-                session.flush()
+    def save_in_session(self, session, record: StatementRecord) -> None:
+        """Persist statement and line transactions inside an existing SQLAlchemy session."""
+        existing = session.get(StatementModel, record.id)
+        if existing:
+            session.delete(existing)
+            session.flush()
 
-            stmt_model = StatementModel(
-                id=record.id,
-                filename=record.filename,
-                sha256=record.sha256,
-                file_size_bytes=record.file_size_bytes,
-                page_count=record.page_count,
-                created_at=record.created_at,
-                doc_type_report_json=record.doc_type_report.model_dump_json(),
-                reconciliation_summary_json=record.reconciliation_summary.model_dump_json(),
-                metadata_json=record.metadata.model_dump_json() if record.metadata else None,
+        stmt_model = StatementModel(
+            id=record.id,
+            filename=record.filename,
+            sha256=record.sha256,
+            file_size_bytes=record.file_size_bytes,
+            page_count=record.page_count,
+            created_at=record.created_at,
+            doc_type_report_json=record.doc_type_report.model_dump_json(),
+            reconciliation_summary_json=record.reconciliation_summary.model_dump_json(),
+            metadata_json=record.metadata.model_dump_json() if record.metadata else None,
+        )
+
+        for tx in record.transactions:
+            tx_model = TransactionModel(
+                id=tx.id,
+                statement_id=record.id,
+                line_number=tx.line_number,
+                page_number=tx.page_number,
+                date=str(tx.date),
+                date_raw=tx.date_raw,
+                value_date=str(tx.value_date) if tx.value_date else None,
+                value_date_raw=tx.value_date_raw,
+                description=tx.description,
+                description_raw=tx.description_raw,
+                ref_no=tx.ref_no,
+                channel=tx.channel,
+                counterparty=tx.counterparty,
+                debit=str(tx.debit) if tx.debit is not None else None,
+                credit=str(tx.credit) if tx.credit is not None else None,
+                amount=str(tx.amount) if tx.amount is not None else None,
+                balance=str(tx.balance) if tx.balance is not None else None,
+                currency=tx.currency,
+                raw_debit=tx.raw_debit,
+                raw_credit=tx.raw_credit,
+                raw_balance=tx.raw_balance,
+                category=tx.category,
+                subcategory=tx.subcategory,
+                category_source=tx.category_source.value,
+                category_confidence=tx.category_confidence,
+                rule_id=tx.rule_id,
+                ml_top3_json=json.dumps(tx.ml_top3),
+                user_edited=tx.user_edited,
+                flags_json=json.dumps(tx.flags),
+                row_confidence=tx.row_confidence,
+                bounding_box_json=json.dumps(list(tx.bounding_box)),
             )
+            stmt_model.transactions.append(tx_model)
 
-            for tx in record.transactions:
-                tx_model = TransactionModel(
-                    id=tx.id,
-                    statement_id=record.id,
-                    line_number=tx.line_number,
-                    page_number=tx.page_number,
-                    date=str(tx.date),
-                    date_raw=tx.date_raw,
-                    value_date=str(tx.value_date) if tx.value_date else None,
-                    value_date_raw=tx.value_date_raw,
-                    description=tx.description,
-                    description_raw=tx.description_raw,
-                    ref_no=tx.ref_no,
-                    channel=tx.channel,
-                    counterparty=tx.counterparty,
-                    debit=str(tx.debit) if tx.debit is not None else None,
-                    credit=str(tx.credit) if tx.credit is not None else None,
-                    amount=str(tx.amount) if tx.amount is not None else None,
-                    balance=str(tx.balance) if tx.balance is not None else None,
-                    currency=tx.currency,
-                    raw_debit=tx.raw_debit,
-                    raw_credit=tx.raw_credit,
-                    raw_balance=tx.raw_balance,
-                    category=tx.category,
-                    subcategory=tx.subcategory,
-                    category_source=tx.category_source.value,
-                    category_confidence=tx.category_confidence,
-                    rule_id=tx.rule_id,
-                    ml_top3_json=json.dumps(tx.ml_top3),
-                    user_edited=tx.user_edited,
-                    flags_json=json.dumps(tx.flags),
-                    row_confidence=tx.row_confidence,
-                    bounding_box_json=json.dumps(list(tx.bounding_box)),
-                )
-                stmt_model.transactions.append(tx_model)
+        session.add(stmt_model)
 
-            session.add(stmt_model)
+    def save(self, record: StatementRecord) -> None:
+        """Persist statement and line transactions to the database."""
+        with SessionLocal() as session:
+            self.save_in_session(session, record)
             session.commit()
 
     def get(self, statement_id: str) -> Optional[StatementRecord]:

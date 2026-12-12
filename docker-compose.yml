@@ -1,4 +1,73 @@
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+psycopg://ledgerlens:ledgerlens@postgres:5432/ledgerlens
+  REDIS_URL: redis://redis:6379/0
+  OBJECT_STORE_MODE: s3
+  S3_ENDPOINT_URL: http://minio:9000
+  S3_ACCESS_KEY: minioadmin
+  S3_SECRET_KEY: minioadmin
+  S3_BUCKET: ledgerlens-pdfs
+  DATA_DIR: /app/data
+  MAX_UPLOAD_MB: 25
+  OCR_DPI: 300
+  OCR_LANGS: eng
+  WEBHOOK_SIGNING_SECRET: whsec_ledgerlens_local_dev_secret_2026
+  SANDBOX_WEBHOOK_URL: http://api:8000/v1/sandbox/webhook
+
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ledgerlens
+      POSTGRES_PASSWORD: ledgerlens
+      POSTGRES_DB: ledgerlens
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledgerlens -d ledgerlens"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 minioadmin minioadmin; do
+        sleep 1;
+      done;
+      mc mb -p local/ledgerlens-pdfs || true;
+      exit 0;
+      "
+
   api:
     build:
       context: .
@@ -6,11 +75,87 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - MAX_UPLOAD_MB=25
-      - OCR_DPI=300
-      - OCR_LANGS=eng
+      <<: *backend-env
     volumes:
       - ./data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  outbox-relay:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.workers.outbox_relay"]
+    environment:
+      <<: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker-fast:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.workers.pdf_worker"]
+    environment:
+      <<: *backend-env
+      WORKER_LANE: fast_digital
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  worker-ocr:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.workers.pdf_worker"]
+    environment:
+      <<: *backend-env
+      WORKER_LANE: heavy_ocr
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  reaper:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.workers.reaper"]
+    environment:
+      <<: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  webhook-dispatcher:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.workers.webhook_dispatcher"]
+    environment:
+      <<: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   web:
     build:
@@ -20,3 +165,8 @@ services:
       - "5173:80"
     depends_on:
       - api
+
+volumes:
+  pg_data:
+  redis_data:
+  minio_data:

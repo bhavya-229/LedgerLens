@@ -20,9 +20,43 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "development-insecure-secret-key-change-in-production"
     DATA_DIR: Path = _default_data_dir
     UPLOAD_DIR: Path = _default_data_dir / "uploads"
+    DATABASE_URL: str | None = None
     RETENTION_HOURS: int = 24
     AUTH_MODE: str = "none"  # "none" or "apikey"
     API_KEY: str = ""
+
+    # MinIO / S3 Object Storage
+    OBJECT_STORE_MODE: str = "s3"  # "s3" or "local"
+    S3_ENDPOINT_URL: str = "http://localhost:9000"
+    S3_ACCESS_KEY: str = "minioadmin"
+    S3_SECRET_KEY: str = "minioadmin"
+    S3_BUCKET: str = "ledgerlens-pdfs"
+    S3_REGION: str = "us-east-1"
+
+    # Redis Streams & Distributed Workers
+    REDIS_URL: str = "redis://localhost:6379/0"
+    STREAM_FAST_DIGITAL: str = "jobs:fast_digital"
+    STREAM_HEAVY_OCR: str = "jobs:heavy_ocr"
+    STREAM_WEBHOOKS: str = "webhooks:dispatch"
+    CONSUMER_GROUP_FAST: str = "cg_fast_digital"
+    CONSUMER_GROUP_OCR: str = "cg_heavy_ocr"
+    CONSUMER_GROUP_WEBHOOKS: str = "cg_webhooks"
+    WORKER_LEASE_SECONDS: int = 30
+    WORKER_HEARTBEAT_INTERVAL_SECONDS: int = 5
+    REAPER_POLL_INTERVAL_SECONDS: float = 2.0
+    OUTBOX_POLL_INTERVAL_SECONDS: float = 0.25
+    JOB_MAX_ATTEMPTS: int = 4
+    FAST_LANE_MAX_BYTES: int = 1_500_000
+
+    # Webhooks & Circuit Breaker
+    WEBHOOK_SIGNING_SECRET: str = "whsec_ledgerlens_local_dev_secret_2026"
+    WEBHOOK_MAX_ATTEMPTS: int = 4
+    WEBHOOK_TIMEOUT_SECONDS: float = 5.0
+    WEBHOOK_CB_FAILURE_THRESHOLD: int = 3
+    WEBHOOK_CB_COOLDOWN_SECONDS: int = 30
+    WEBHOOK_REPLAY_TOLERANCE_SECONDS: int = 300
+    WEBHOOK_ALLOW_LOCAL: bool = True
+    SANDBOX_WEBHOOK_URL: str = "http://127.0.0.1:8000/v1/sandbox/webhook"
 
     # Upload Limits
     MAX_UPLOAD_MB: int = 25

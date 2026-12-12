@@ -1,33 +1,17 @@
 """Statement processing, review, and export endpoints."""
 
-from datetime import datetime, timezone
 from pathlib import Path
-import uuid
 from typing import BinaryIO, List, Optional
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
-import pikepdf
 from pydantic import BaseModel
 
-from app.errors import ErrorCode, ProcessingError
+from app.errors import ProcessingError
 from app.pipeline.intake import process_intake, cleanup_intake_file
-from app.pipeline.pdf_type import detect_document_type, PageType
-from app.pipeline.native_extract import extract_native_words_from_document
-from app.pipeline.ocr.tesseract import default_ocr_engine
-from app.pipeline.layout.words import cluster_words_into_lines, Word
-from app.pipeline.layout.table_detector import detect_table_header
-from app.pipeline.layout.row_builder import reconstruct_transaction_rows
-from app.pipeline.parse.dates import parse_date
-from app.pipeline.parse.amounts import parse_amount
-from app.pipeline.parse.metadata import extract_metadata_from_text
-from app.pipeline.validate.reconcile import validate_and_reconcile_transactions
-from app.classification.hybrid import default_hybrid_classifier
-from app.schemas.transaction import NormalizedTransaction, ClassificationSource
+from app.pipeline.runner import run_pipeline_on_file
 from app.core.storage import statement_store, StatementRecord, StatementSummary
 from app.export.csv_exporter import export_transactions_to_csv
 from app.export.xlsx_exporter import export_transactions_to_xlsx
-from app.errors import ProcessingError
 
 router = APIRouter(prefix="/statements", tags=["Statements"])
 
@@ -40,154 +24,22 @@ def execute_pipeline(
     file_stream: BinaryIO, filename: str, password: Optional[str] = None
 ) -> StatementRecord:
     """Core processing pipeline converting PDF stream to fully classified and validated StatementRecord."""
-    # 1. Intake validation & secure temporary persistence
     intake_res = process_intake(file_stream, filename)
-    working_path = intake_res.file_path
-
-    # Handle password-protected encrypted PDFs
-    if intake_res.needs_password:
-        if not password:
-            cleanup_intake_file(intake_res.file_path)
-            raise ProcessingError(
-                code=ErrorCode.PDF_ENCRYPTED,
-                message="This bank statement is password-protected. Please enter your statement password to decrypt it.",
-                status_code=status.HTTP_401_UNAUTHORIZED,
-            )
-        try:
-            decrypted_path = intake_res.file_path.with_suffix(".decrypted.pdf")
-            with pikepdf.Pdf.open(intake_res.file_path, password=password) as enc_pdf:
-                enc_pdf.save(decrypted_path)
-            cleanup_intake_file(intake_res.file_path)
-            working_path = decrypted_path
-        except pikepdf.PasswordError:
-            cleanup_intake_file(intake_res.file_path)
-            raise ProcessingError(
-                code=ErrorCode.WRONG_PASSWORD,
-                message="The password provided is incorrect. Please check and try again.",
-                status_code=status.HTTP_401_UNAUTHORIZED,
-            )
-
-    # 2. Page-level PDF type detection
-    doc_report = detect_document_type(working_path)
-
-    # 3. Word extraction (Batch native text for digital pages in a single file open, OCR for scanned pages)
-    all_words: List[Word] = []
-    digital_page_nums = [
-        p.page_number for p in doc_report.pages if p.page_type == PageType.DIGITAL
-    ]
-    scanned_page_nums = [
-        p.page_number for p in doc_report.pages if p.page_type != PageType.DIGITAL
-    ]
-
-    if digital_page_nums:
-        # Single file open for all digital pages (avoids O(N^2) open calls)
-        native_words = extract_native_words_from_document(
-            working_path, pages_to_extract=digital_page_nums
+    try:
+        record = run_pipeline_on_file(
+            intake_res.file_path,
+            statement_id=intake_res.file_id,
+            original_filename=intake_res.original_filename,
+            sha256=intake_res.sha256,
+            file_size_bytes=intake_res.file_size_bytes,
+            page_count=intake_res.page_count,
+            password=password,
+            needs_password=intake_res.needs_password,
         )
-        all_words.extend(native_words)
-
-    if scanned_page_nums:
-        # Concurrent multi-threaded OCR for multi-page scanned statements
-        max_workers = min(4, len(scanned_page_nums))
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            future_to_page = {
-                executor.submit(default_ocr_engine.ocr_page, working_path, p_num): p_num
-                for p_num in scanned_page_nums
-            }
-            for future in as_completed(future_to_page):
-                all_words.extend(future.result())
-
-    all_words.sort(key=lambda w: (w.page_number, w.y0, w.x0))
-
-    # 4. Line clustering & Table header detection
-    lines = cluster_words_into_lines(all_words)
-    header = detect_table_header(lines)
-
-    raw_rows = []
-    if header:
-        raw_rows = reconstruct_transaction_rows(lines, header)
-
-    # 5. Normalization
-    normalized_txns: List[NormalizedTransaction] = []
-    for r in raw_rows:
-        parsed_d, d_flags = parse_date(r.date_raw)
-        deb_amt, curr1, deb_flags = parse_amount(r.debit_raw)
-        cred_amt, curr2, cred_flags = parse_amount(r.credit_raw)
-        bal_amt, curr3, bal_flags = parse_amount(r.balance_raw)
-
-        combined_flags = list(set(d_flags + deb_flags + cred_flags + bal_flags))
-
-        normalized_txns.append(
-            NormalizedTransaction(
-                id=str(uuid.uuid4()),
-                statement_id=intake_res.file_id,
-                line_number=r.line_number,
-                page_number=r.page_number,
-                date=parsed_d,
-                date_raw=r.date_raw,
-                description=r.description_raw,
-                description_raw=r.description_raw,
-                ref_no=r.ref_raw,
-                debit=deb_amt,
-                credit=cred_amt,
-                balance=bal_amt,
-                currency=curr1 or curr2 or curr3 or "AUD",
-                raw_debit=r.debit_raw,
-                raw_credit=r.credit_raw,
-                raw_balance=r.balance_raw,
-                flags=combined_flags,
-                row_confidence=r.confidence,
-                bounding_box=r.bounding_box,
-            )
-        )
-
-    # 6. Extract Statement & Account Metadata
-    full_text = "\n".join([line.text for line in lines])
-    stmt_meta = extract_metadata_from_text(full_text)
-
-    # 7. Balance validation & reconciliation
-    from decimal import Decimal, InvalidOperation
-    open_dec: Optional[Decimal] = None
-    close_dec: Optional[Decimal] = None
-    if stmt_meta.opening_balance:
-        try:
-            open_dec = Decimal(stmt_meta.opening_balance.replace(",", ""))
-        except (InvalidOperation, TypeError):
-            pass
-    if stmt_meta.closing_balance:
-        try:
-            close_dec = Decimal(stmt_meta.closing_balance.replace(",", ""))
-        except (InvalidOperation, TypeError):
-            pass
-
-    reconciled_txns, recon_summary = validate_and_reconcile_transactions(
-        normalized_txns,
-        opening_balance=open_dec,
-        closing_balance=close_dec,
-    )
-
-    # 8. Non-LLM hybrid classification
-    classified_txns = default_hybrid_classifier.classify_all(reconciled_txns)
-
-    # 9. Persist statement record
-    record = StatementRecord(
-        id=intake_res.file_id,
-        filename=intake_res.original_filename,
-        sha256=intake_res.sha256,
-        file_size_bytes=intake_res.file_size_bytes,
-        page_count=intake_res.page_count,
-        doc_type_report=doc_report,
-        reconciliation_summary=recon_summary,
-        transactions=classified_txns,
-        metadata=stmt_meta,
-        created_at=datetime.now(timezone.utc).isoformat(),
-    )
-    statement_store.save(record)
-
-    # Clean temporary working file
-    cleanup_intake_file(working_path)
-
-    return record
+        statement_store.save(record)
+        return record
+    finally:
+        cleanup_intake_file(intake_res.file_path)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

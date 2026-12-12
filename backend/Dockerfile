@@ -18,7 +18,7 @@ RUN pip install --no-cache-dir \
     fastapi uvicorn pydantic pydantic-settings pdfplumber pypdfium2 pikepdf \
     pytesseract opencv-python-headless numpy Pillow rapidfuzz python-dateutil \
     scikit-learn joblib xlsxwriter openpyxl python-multipart httpx \
-    sqlalchemy pyyaml
+    sqlalchemy pyyaml "psycopg[binary]" redis boto3
 
 COPY backend/app ./app
 COPY backend/app/classification/taxonomy.yaml ./app/classification/taxonomy.yaml

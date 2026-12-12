@@ -140,11 +140,14 @@ def build_pdf():
     # Executive Summary
     story.append(Paragraph("1. Executive Summary", h1_style))
     summary_text = (
-        "This project is a production-grade, privacy-centric Document-AI application engineered to ingest, extract, "
-        "reconcile, and categorize bank statements across diverse formats without external cloud APIs or LLM dependencies. "
+        "This project is a production-grade, privacy-centric Document-AI and distributed async processing platform engineered "
+        "to ingest, extract, reconcile, and categorize bank statements across diverse formats without external cloud APIs or LLM dependencies. "
         "Prioritized for <b>Australia (CommBank, Westpac, ANZ)</b> and the <b>United Kingdom (Barclays, HSBC, NatWest)</b> "
-        "with country-aware support for <b>India (SBI, HDFC)</b>, the pipeline delivers 100% deterministic arithmetic, "
-        "robust table reconstruction, active learning memory across statements, and an automated 38-test verification suite (100% green)."
+        "with country-aware support for <b>India (SBI, HDFC)</b>, LedgerLens pairs deterministic Python <font name='Courier'>Decimal</font> "
+        "reconciliation and active-learning classification with a 100% locally runnable <b>Docker Compose</b> stack "
+        "(<b>PostgreSQL 16</b> Transactional Outbox, <b>MinIO S3</b>, dual-lane <b>Redis Streams</b>, lease reaper, DLQ replay, "
+        "HMAC-signed webhooks with per-endpoint circuit breakers, and an interactive <b>SSE Monitor &amp; Webhook Sandbox UI</b>) "
+        "backed by an automated 45-test verification suite."
     )
     story.append(Paragraph(summary_text, body_style))
 
@@ -186,6 +189,21 @@ def build_pdf():
             Paragraph("<b>6. Export Defense</b>", table_cell_bold),
             Paragraph("Formula injection neutralization (<font name='Courier'>'</font> prepended to <font name='Courier'>=, +, -, @</font> cells); CSV with UTF-8 BOM and multi-tab XLSX with category &amp; payee breakdown.", table_cell_style),
             Paragraph("Prevents CSV / Excel DDE code execution exploits while delivering category-level accounting totals.", table_cell_style),
+        ],
+        [
+            Paragraph("<b>7. Async Gateway &amp; Outbox</b>", table_cell_bold),
+            Paragraph("<font name='Courier'>POST /v1/jobs</font> (202 Accepted) streams to <i>MinIO</i> with SHA-256 + <font name='Courier'>Idempotency-Key</font>; single PostgreSQL tx commits job + outbox row.", table_cell_style),
+            Paragraph("Zero phantom jobs via <font name='Courier'>FOR UPDATE SKIP LOCKED</font> outbox relay; dual-lane Redis Streams (<font name='Courier'>fast_digital</font> / <font name='Courier'>heavy_ocr</font>).", table_cell_style),
+        ],
+        [
+            Paragraph("<b>8. Leases, Reaper &amp; DLQ</b>", table_cell_bold),
+            Paragraph("30s visibility leases renewed every 5s; stale lease reaper + <font name='Courier'>XAUTOCLAIM</font>; <font name='Courier'>2s-&gt;8s-&gt;32s</font> transient retries vs. permanent DLQ + 1-click Replay.", table_cell_style),
+            Paragraph("Fencing checks prevent zombie commits; permanent failures (<font name='Courier'>NOT_A_PDF</font>, <font name='Courier'>PDF_ENCRYPTED_BAD_KEY</font>) carry RFC 7807 diagnostics.", table_cell_style),
+        ],
+        [
+            Paragraph("<b>9. Signed Webhooks &amp; SSE UI</b>", table_cell_bold),
+            Paragraph("Stripe-style <font name='Courier'>X-Signature: t=&lt;unix&gt;,v1=&lt;hmac&gt;</font> dispatcher, attempt ledger, per-endpoint circuit breakers, SSE stepper &amp; built-in Sandbox.", table_cell_style),
+            Paragraph("Blocks replay attacks &amp; isolates dead customer endpoints; live UI verifies HMAC badges and simulates 500/timeout/tamper modes.", table_cell_style),
         ],
     ]
 
@@ -286,9 +304,9 @@ def build_pdf():
 
     story.append(Spacer(1, 4))
     story.append(Paragraph("<b>Future Roadmap & Scalability:</b>", body_style))
-    story.append(Paragraph("&bull; <b>Enterprise Multi-Tenancy:</b> Tenant-isolated SQLite databases or PostgreSQL schemas with Row-Level Security (RLS).", bullet_style))
+    story.append(Paragraph("&bull; <b>Enterprise Multi-Tenancy:</b> Tenant-isolated PostgreSQL schemas with Row-Level Security (RLS) and per-tenant webhook signing secrets.", bullet_style))
     story.append(Paragraph("&bull; <b>Automated Retraining Cron:</b> Scheduled background jobs that trigger incremental model recalibration once verified human edits exceed batch thresholds.", bullet_style))
-    story.append(Paragraph("&bull; <b>Webhook Delivery:</b> Asynchronous callback webhooks for processing 500+ page corporate statements in background worker queues.", bullet_style))
+    story.append(Paragraph("&bull; <b>Prometheus Telemetry:</b> Native <font name='Courier'>/metrics</font> endpoint exporting stream depths, OCR duration histograms, DLQ counts, and webhook latency.", bullet_style))
 
     # Build Document
     doc.build(story)
