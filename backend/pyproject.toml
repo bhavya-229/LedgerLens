@@ -1,7 +1,7 @@
 [project]
-name = "bank-statement-processor"
+name = "ledgerlens"
 version = "1.0.0"
-description = "Privacy-Centric Bank Statement Processing & Classification System (Australia & UK MVP)"
+description = "LedgerLens: Privacy-Centric Bank Statement Processing & Classification System"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

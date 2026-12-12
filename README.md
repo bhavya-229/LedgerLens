@@ -1,5 +1,5 @@
-# Bank Statement Processing & Classification System
-### Befree AI & Automation Internship Assessment — Australia & UK Focused MVP
+# LedgerLens — Bank Statement Processing & Classification System
+### Privacy-Centric Document-AI & Non-LLM Transaction Intelligence — Australia, UK & India
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -154,7 +154,7 @@ The pipeline dynamically adapts to locale-specific bank statement schemas:
 
 ## Quick Evaluation Walkthrough (30 Seconds)
 
-If you are reviewing this assessment, here is the fastest way to test all core capabilities:
+Here is the fastest way to test all core capabilities of **LedgerLens**:
 
 1. **Start the application** using Docker (`docker compose up --build`) or local setup.
 2. Open **[http://localhost:5173](http://localhost:5173)** in your browser.
@@ -164,7 +164,7 @@ If you are reviewing this assessment, here is the fastest way to test all core c
    - In the transaction table, change any transaction's category (e.g., set an e-commerce or utility transaction to *Consulting & Services*).
    - The change is saved and immediately learned into the persistent `user_rules` table.
    - Any matching transaction across future statement uploads will now automatically classify as *Consulting & Services* with confidence `1.0` and source `MANUAL`.
-6. **Test Formula-Safe Export**: Click **"Export CSV"** or **"Export Excel"**. Open the downloaded file to verify that all financial amounts use decimal formatting and dangerous formula characters (`=`, `+`, `-`, `@`) are safely escaped with a leading apostrophe (`'`).
+6. **Test Formula-Safe Export**: Click **"Export CSV"** or **"Export Excel"**. Open the downloaded file to verify that all financial amounts use decimal formatting, the Excel **Summary** tab includes per-category totals and itemized payees, and dangerous formula characters (`=`, `+`, `-`, `@`) are safely escaped with a leading apostrophe (`'`).
 
 ---
 
@@ -181,8 +181,8 @@ If you are reviewing this assessment, here is the fastest way to test all core c
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/bhavya-229/BeFree-automation-assessment.git
-cd BeFree-automation-assessment
+git clone https://github.com/bhavya-229/LedgerLens.git
+cd LedgerLens
 
 # 2. Build and launch all services
 docker compose up --build
@@ -305,7 +305,7 @@ docker compose exec api pytest tests -v
 ## Project Structure
 
 ```
-beFree/
+LedgerLens/
 ├── backend/
 │   ├── app/
 │   │   ├── api/v1/                 # REST endpoints (statements, export, review)
@@ -356,4 +356,4 @@ beFree/
 **Bhavya Dubal**  
 - **Email**: [bhavyadubal@gmail.com](mailto:bhavyadubal@gmail.com)  
 - **GitHub**: [@bhavya-229](https://github.com/bhavya-229)  
-- **Repository**: [https://github.com/bhavya-229/BeFree-automation-assessment](https://github.com/bhavya-229/BeFree-automation-assessment)
+- **Repository**: [https://github.com/bhavya-229/LedgerLens](https://github.com/bhavya-229/LedgerLens)

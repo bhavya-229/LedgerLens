@@ -27,15 +27,15 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Brand Logo & Wordmark */}
           <div className="flex items-center space-x-3 cursor-pointer" onClick={() => onViewChange('workspace')}>
             <div className="w-10 h-10 rounded-xl bg-[#FAF7F0] border border-[#E4E2EC] flex items-center justify-center text-[#2E2C8F] font-black text-xl shadow-xs">
-              BF
+              LL
             </div>
             <div>
               <div className="flex items-center space-x-2">
                 <span className="font-extrabold text-lg text-[#1B1637] tracking-tight">
-                  Bank Statement Processor
+                  LedgerLens
                 </span>
                 <span className="hidden md:inline-flex items-center text-[10px] font-bold bg-[#FAF7F0] text-[#2E2C8F] px-2 py-0.5 rounded border border-[#E4E2EC]">
-                  PROTOTYPE
+                  LOCAL AI
                 </span>
               </div>
               <p className="text-xs text-[#5B5875]">Document-AI & Non-LLM Transaction Intelligence</p>

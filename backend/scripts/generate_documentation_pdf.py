@@ -1,4 +1,4 @@
-"""Script to generate a comprehensive, executive PDF documentation for assessment submission."""
+"""Script to generate a comprehensive, executive PDF documentation for LedgerLens."""
 
 from pathlib import Path
 from reportlab.lib.pagesizes import letter
@@ -15,10 +15,11 @@ from reportlab.platypus import (
 )
 
 def build_pdf():
-    output_dir = Path("docs")
+    repo_root = Path(__file__).resolve().parents[2]
+    output_dir = repo_root / "docs"
     output_dir.mkdir(parents=True, exist_ok=True)
-    pdf_path = output_dir / "Befree_Bank_Statement_Processor_System_Documentation.pdf"
-    root_pdf_path = Path("Befree_Bank_Statement_Processor_System_Documentation.pdf")
+    pdf_path = output_dir / "LedgerLens_System_Documentation.pdf"
+    root_pdf_path = repo_root / "LedgerLens_System_Documentation.pdf"
 
     doc = SimpleDocTemplate(
         str(pdf_path),
@@ -130,9 +131,9 @@ def build_pdf():
     story = []
 
     # Title Banner
-    story.append(Paragraph("Bank Statement Processing & Classification System", title_style))
+    story.append(Paragraph("LedgerLens — Bank Statement Processing & Classification", title_style))
     story.append(Paragraph("Technical Architecture, Evaluation Benchmarks & Engineering Documentation", subtitle_style))
-    story.append(Paragraph("<b>Author:</b> Bhavya Dubal &nbsp;|&nbsp; <b>Email:</b> bhavyadubal@gmail.com &nbsp;|&nbsp; <b>GitHub:</b> github.com/bhavya-229/BeFree-automation-assessment", meta_style))
+    story.append(Paragraph("<b>Author:</b> Bhavya Dubal &nbsp;|&nbsp; <b>Email:</b> bhavyadubal@gmail.com &nbsp;|&nbsp; <b>GitHub:</b> github.com/bhavya-229/LedgerLens", meta_style))
     story.append(Spacer(1, 8))
     story.append(HRFlowable(width="100%", thickness=1.5, color=primary_color, spaceAfter=10))
 
@@ -183,8 +184,8 @@ def build_pdf():
         ],
         [
             Paragraph("<b>6. Export Defense</b>", table_cell_bold),
-            Paragraph("Formula injection neutralization (<font name='Courier'>'</font> prepended to <font name='Courier'>=, +, -, @</font> cells); CSV with UTF-8 BOM and multi-tab styled XLSX.", table_cell_style),
-            Paragraph("Prevents CSV / Excel DDE code execution exploits while preserving human-readable financial figures.", table_cell_style),
+            Paragraph("Formula injection neutralization (<font name='Courier'>'</font> prepended to <font name='Courier'>=, +, -, @</font> cells); CSV with UTF-8 BOM and multi-tab XLSX with category &amp; payee breakdown.", table_cell_style),
+            Paragraph("Prevents CSV / Excel DDE code execution exploits while delivering category-level accounting totals.", table_cell_style),
         ],
     ]
 

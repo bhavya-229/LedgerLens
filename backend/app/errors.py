@@ -43,7 +43,7 @@ class ProcessingError(Exception):
     def to_problem_dict(self, request_id: Optional[str] = None) -> Dict[str, Any]:
         """Convert into RFC 7807 application/problem+json format."""
         return {
-            "type": f"https://api.befree.io/errors/{self.code.value.lower()}",
+            "type": f"https://api.ledgerlens.io/errors/{self.code.value.lower()}",
             "title": self.code.value.replace("_", " ").title(),
             "status": self.status_code,
             "detail": self.message,

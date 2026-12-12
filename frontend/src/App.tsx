@@ -46,7 +46,7 @@ export const App: React.FC = () => {
       {/* Signature Fintech Footer with 4px Gradient Bar */}
       <footer className="mt-auto bg-white border-t border-[#E4E2EC]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between text-xs text-[#5B5875] gap-2">
-          <p>© 2026 Bank Statement Processor • Befree AI & Automation Assessment</p>
+          <p>© 2026 LedgerLens • Privacy-First Bank Statement Processing</p>
           <div className="flex items-center space-x-4">
             <span className="font-semibold text-emerald-700">Strict Non-LLM Architecture</span>
             <span>•</span>

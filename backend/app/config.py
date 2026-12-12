@@ -12,7 +12,7 @@ _default_data_dir = Path(os.environ.get("DATA_DIR", str(_base_dir / "data")))
 class Settings(BaseSettings):
     """Core application settings with environment variable overrides."""
 
-    PROJECT_NAME: str = "Bank Statement Processor"
+    PROJECT_NAME: str = "LedgerLens — Bank Statement Processor"
     VERSION: str = "1.0.0"
     API_V1_PREFIX: str = "/api/v1"
 

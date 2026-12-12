@@ -219,10 +219,11 @@ SAMPLE_MAP = {
 
 def get_samples_dir() -> Path:
     """Find samples directory across local and Docker container environments."""
+    repo_samples_dir = Path(__file__).resolve().parents[4] / "data" / "samples"
     candidates = [
         Path("data/samples"),
         Path("/app/data/samples"),
-        Path("d:/beFree/data/samples"),
+        repo_samples_dir,
     ]
     for c in candidates:
         if c.exists():

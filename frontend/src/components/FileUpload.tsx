@@ -250,12 +250,12 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onUploadSuccess }) => {
       {/* Hero Section */}
       <div className="text-center max-w-3xl mx-auto space-y-3">
         <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-[#2E2C8F] text-xs font-semibold">
-          <span>Assessment Prototype</span>
+          <span>Privacy-First</span>
           <span>•</span>
           <span>Fintech Data Engine</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-[#1B1637] tracking-tight">
-          Bank Statement Processor
+          LedgerLens
         </h1>
         <p className="text-sm sm:text-base text-[#5B5875] leading-relaxed">
           Deterministic data extraction, mathematical balance reconciliation, and non-LLM transaction classification across text-based, scanned, and hybrid bank statements.

@@ -189,7 +189,7 @@ def make_sbi_statement(output_path: Path) -> None:
 
 
 def main():
-    samples_dir = Path("d:/beFree/data/samples")
+    samples_dir = Path(__file__).resolve().parents[2] / "data" / "samples"
     samples_dir.mkdir(parents=True, exist_ok=True)
 
     make_cba_statement(samples_dir / "cba_australian_statement.pdf")
@@ -197,7 +197,7 @@ def main():
     make_westpac_statement(samples_dir / "westpac_australian_statement.pdf")
     make_sbi_statement(samples_dir / "sbi_india_statement.pdf")
     make_encrypted_cba_statement(samples_dir / "encrypted_cba_statement.pdf")
-    print("Generated all 5 bank sample fixtures in d:/beFree/data/samples/")
+    print(f"Generated all 5 bank sample fixtures in {samples_dir}/")
 
 
 if __name__ == "__main__":
